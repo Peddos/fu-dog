@@ -1,0 +1,90 @@
+{
+  "name": "Fu Dog - Phase 1: Intelligent Intake",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "intake",
+        "options": {}
+      },
+      "id": "1",
+      "name": "Webhook: Receive Form Data",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [250, 300],
+      "webhookId": "fudog-intake-webhook"
+    },
+    {
+      "parameters": {
+        "fields": {
+          "values": [
+            {
+              "name": "Workflow Status",
+              "stringValue": "Intake Complete"
+            },
+            {
+              "name": "Intake Data",
+              "stringValue": "={{ JSON.stringify($json.body) }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2",
+      "name": "Format for Airtable",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "application": "YOUR_AIRTABLE_BASE_ID",
+        "table": "Client Deliveries",
+        "options": {}
+      },
+      "id": "3",
+      "name": "Airtable: Create Master Record",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 1,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "content": "### Fu Dog Phase 1\n1. Replace BASE_ID in Airtable node.\n2. Connect your Airtable Credentials.\n3. Send a test POST to the webhook URL."
+      },
+      "id": "4",
+      "name": "Instructions",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [250, 100]
+    }
+  ],
+  "connections": {
+    "Webhook: Receive Form Data": {
+      "main": [
+        [
+          {
+            "node": "Format for Airtable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format for Airtable": {
+      "main": [
+        [
+          {
+            "node": "Airtable: Create Master Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {},
+  "hash": "fudog-phase-1-intake"
+}

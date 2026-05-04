@@ -1,0 +1,123 @@
+{
+  "name": "Fu Dog - Phase 2: Multi-Agent Strategy Engine",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "application": "YOUR_BASE_ID",
+        "table": "Client Deliveries",
+        "filterByFormula": "{Workflow Status} = 'Intake Complete'",
+        "options": {}
+      },
+      "id": "1",
+      "name": "Airtable: Watch for Intake Complete",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 1,
+      "position": [100, 300]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "application": "YOUR_BASE_ID",
+        "table": "Client Deliveries",
+        "id": "={{ $json.id }}",
+        "fields": {
+          "values": [
+            {
+              "name": "Workflow Status",
+              "stringValue": "Strategy: Generating"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2",
+      "name": "Update Status: Generating",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 1,
+      "position": [300, 300]
+    },
+    {
+      "parameters": {
+        "model": "gpt-4o",
+        "prompt": "Analyze the [INTAKE_DATA] and generate the SEO strategy JSON. \n\nINTAKE: {{ $json.fields['Intake Data'] }}",
+        "systemPrompt": "You are an SEO Analyst. Output ONLY valid JSON per the schema in STRATEGY_AGENTS_LOGIC.md"
+      },
+      "id": "3",
+      "name": "Agent 1: SEO Analyst",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [500, 300],
+      "notes": "Replace with AI Agent node if using LangChain"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "application": "YOUR_BASE_ID",
+        "table": "Client Deliveries",
+        "id": "={{ $node['Airtable: Watch for Intake Complete'].json.id }}",
+        "fields": {
+          "values": [
+            {
+              "name": "SEO Strategy",
+              "stringValue": "={{ JSON.stringify($json) }}"
+            },
+            {
+              "name": "Workflow Status",
+              "stringValue": "Strategy: REVIEW"
+            }
+          ]
+        }
+      },
+      "id": "4",
+      "name": "Airtable: Save Strategy & Notify",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 1,
+      "position": [700, 300]
+    }
+  ],
+  "connections": {
+    "Airtable: Watch for Intake Complete": {
+      "main": [
+        [
+          {
+            "node": "Update Status: Generating",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Status: Generating": {
+      "main": [
+        [
+          {
+            "node": "Agent 1: SEO Analyst",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agent 1: SEO Analyst": {
+      "main": [
+        [
+          {
+            "node": "Airtable: Save Strategy & Notify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {},
+  "hash": "fudog-phase-2-strategy"
+}

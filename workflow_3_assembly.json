@@ -1,0 +1,220 @@
+{
+  "name": "Fu Dog - Phase 3: Automated Web Assembly",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "application": "YOUR_BASE_ID",
+        "table": "Client Deliveries",
+        "filterByFormula": "{Workflow Status} = 'Strategy Approved'",
+        "options": {}
+      },
+      "id": "1",
+      "name": "Airtable: Watch for Approval",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 1,
+      "position": [100, 300]
+    },
+    {
+      "parameters": {
+        "operation": "list",
+        "application": "YOUR_BASE_ID",
+        "table": "Website Pages",
+        "filterByFormula": "={Linked Client} = '{{ $node['Airtable: Watch for Approval'].json.fields['Client ID'] }}'",
+        "options": {}
+      },
+      "id": "2",
+      "name": "Airtable: Get Child Pages",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 1,
+      "position": [300, 300]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "3",
+      "name": "Split In Batches",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 1,
+      "position": [500, 300]
+    },
+    {
+      "parameters": {
+        "model": "gpt-4o",
+        "prompt": "=Write the HTML copy for the page: {{ $json.fields['Page Name'] }}.\n\nCONTEXT: {{ $node['Airtable: Watch for Approval'].json.fields['Intake Data'] }}",
+        "systemPrompt": "You are a Direct-Response Copywriter. Output ONLY valid JSON per the Agent 4 schema."
+      },
+      "id": "4",
+      "name": "Agent 4: Page Copywriter",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [700, 200]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://services.leadconnectorhq.com/pages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_GHL_TOKEN"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "title",
+              "value": "={{ $node['Agent 4: Page Copywriter'].json.meta_title }}"
+            },
+            {
+              "name": "body",
+              "value": "={{ $node['Agent 4: Page Copywriter'].json.page_content_html }}"
+            }
+          ]
+        }
+      },
+      "id": "5",
+      "name": "GHL: Create Draft Page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [900, 200],
+      "notes": "Replace URL with WordPress REST API if using WP."
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "application": "YOUR_BASE_ID",
+        "table": "Website Pages",
+        "id": "={{ $node['Split In Batches'].json.id }}",
+        "fields": {
+          "values": [
+            {
+              "name": "Page Content (HTML)",
+              "stringValue": "={{ $node['Agent 4: Page Copywriter'].json.page_content_html }}"
+            },
+            {
+              "name": "CMS Page ID",
+              "stringValue": "={{ $json.id }}"
+            }
+          ]
+        }
+      },
+      "id": "6",
+      "name": "Airtable: Update Page Record",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 1,
+      "position": [1100, 300]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "application": "YOUR_BASE_ID",
+        "table": "Client Deliveries",
+        "id": "={{ $node['Airtable: Watch for Approval'].json.id }}",
+        "fields": {
+          "values": [
+            {
+              "name": "Workflow Status",
+              "stringValue": "Site: REVIEW"
+            }
+          ]
+        }
+      },
+      "id": "7",
+      "name": "Update Master Status: Site REVIEW",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 1,
+      "position": [1300, 500]
+    }
+  ],
+  "connections": {
+    "Airtable: Watch for Approval": {
+      "main": [
+        [
+          {
+            "node": "Airtable: Get Child Pages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Airtable: Get Child Pages": {
+      "main": [
+        [
+          {
+            "node": "Split In Batches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split In Batches": {
+      "main": [
+        [
+          {
+            "node": "Agent 4: Page Copywriter",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update Master Status: Site REVIEW",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agent 4: Page Copywriter": {
+      "main": [
+        [
+          {
+            "node": "GHL: Create Draft Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GHL: Create Draft Page": {
+      "main": [
+        [
+          {
+            "node": "Airtable: Update Page Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Airtable: Update Page Record": {
+      "main": [
+        [
+          {
+            "node": "Split In Batches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {},
+  "hash": "fudog-phase-3-assembly"
+}
